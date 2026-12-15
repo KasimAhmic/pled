@@ -1,0 +1,21 @@
+CompileFlags:
+  CompilationDatabase: build
+
+Diagnostics:
+  UnusedIncludes: Strict
+  MissingIncludes: Strict
+
+InlayHints:
+  Enabled: Yes
+  ParameterNames: Yes
+  DeducedTypes: Yes
+
+---
+If:
+  PathMatch: external/.*
+
+Index:
+  Background: Skip
+
+Diagnostics:
+  Suppress: '*'

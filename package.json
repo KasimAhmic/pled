@@ -1,0 +1,54 @@
+{
+  "name": "pled",
+  "version": "1.0.0",
+  "description": "Generic LED controller for the Raspberry Pi Pico 2 W",
+  "license": "MIT",
+  "author": "Kasim Ahmic",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:debug": "vitest --debug",
+    "format": "prettier --write web/",
+    "lint": "oxlint web",
+    "build": "tsc -p tsconfig.build.json",
+    "release": "semantic-release",
+    "commit": "cz",
+    "prepare": "husky",
+    "lint-staged": "lint-staged"
+  },
+  "devDependencies": {
+    "@commitlint/cz-commitlint": "^21.3.0",
+    "@semantic-release/changelog": "^6.0.3",
+    "@semantic-release/git": "^10.0.1",
+    "@semantic-release/github": "^12.0.11",
+    "@trivago/prettier-plugin-sort-imports": "^7.0.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/ui": "^5.1.2",
+    "commitizen": "^4.3.2",
+    "cz-conventional-changelog": "^4.0.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "oxlint": "^1.98.0",
+    "prettier": "^3.10.3",
+    "semantic-release": "^25.0.9",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "config": {
+    "commitizen": {
+      "path": "./node_modules/cz-conventional-changelog",
+      "disableSubjectLowerCase": true
+    }
+  },
+  "lint-staged": {
+    "web/**/*.ts": [
+      "prettier --write",
+      "oxlint"
+    ],
+    "*.{md,json}": [
+      "prettier --write"
+    ]
+  }
+}

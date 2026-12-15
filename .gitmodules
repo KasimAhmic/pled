@@ -1,12 +1,16 @@
 [submodule "external/littlefs"]
 	path = external/littlefs
 	url = https://github.com/littlefs-project/littlefs
-[submodule "external/spdlog"]
-	path = external/spdlog
-	url = https://github.com/gabime/spdlog
+	shallow = true
 [submodule "external/googletest"]
 	path = external/googletest
 	url = https://github.com/google/googletest.git
+	shallow = true
 [submodule "external/json"]
 	path = external/json
 	url = https://github.com/nlohmann/json.git
+	shallow = true
+[submodule "external/spdlog"]
+	path = external/spdlog
+	url = https://github.com/gabime/spdlog.git
+	shallow = true
