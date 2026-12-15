@@ -10,7 +10,3 @@
 	path = external/json
 	url = https://github.com/nlohmann/json.git
 	shallow = true
-[submodule "external/spdlog"]
-	path = external/spdlog
-	url = https://github.com/gabime/spdlog.git
-	shallow = true
