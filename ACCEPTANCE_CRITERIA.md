@@ -1,14 +1,14 @@
-# pLED — Version 2
+# pLED
 
 Generic, configurable LED controller firmware for the Raspberry Pi Pico 2 W, supporting multiple LED types, hardware output protocols, animation effects, a locally hosted web interface, and persistent configuration.
 
 ## Implementation instructions
 
 - Treat the following acceptance criteria as requirements, not merely suggestions.
-- Inspect the existing repository, build configuration, dependencies, and firmware before making changes. Reuse proven implementations where appropriate.
+- Inspect the existing repository, build configuration, dependencies, and firmware before making changes. Implement directly in the existing project structure and reuse proven implementations where appropriate.
 - Implement incrementally in buildable, testable stages. Do not leave placeholders, simulated firmware features, or partially implemented behavior presented as complete.
 - Prioritize correctness, memory safety, predictable resource usage, and electrical safety over convenience or premature optimization.
-- Make reasonable, conservative implementation decisions where requirements are unambiguous. Document assumptions and unresolved tradeoffs. Obtain approval before destructive operations, changes to the legacy filesystem, or material changes in scope.
+- Make reasonable, conservative implementation decisions where requirements are unambiguous. Document assumptions and unresolved tradeoffs. Normal source refactoring is authorized; obtain approval before destructive operations on physical hardware, erasure of existing persisted data, or material changes in scope. Use Git for source rollback rather than maintaining duplicate implementations.
 
 ## Acceptance criteria
 
@@ -108,7 +108,7 @@ Provide a responsive, dark, techno-inspired interface served directly by the Pic
 - Keep HTML, CSS, and TypeScript in separate, organized source files.
 - Type-check with the TypeScript compiler (tsc), using strict mode and appropriate unchecked-index checks. Avoid any and unchecked type assertions unless justified at a validated boundary.
 - Transpile TypeScript to browser-compatible JavaScript and minify production assets.
-- Compress production assets with gzip at build time and embed them into the v2 firmware. Serve correct Content-Type and Content-Encoding headers; account for client encoding support.
+- Compress production assets with gzip at build time and embed them into the firmware. Serve correct Content-Type and Content-Encoding headers; account for client encoding support.
 - The UI must operate without Internet access, external CDNs, or runtime package downloads.
 - Use reproducible, pinned frontend dependencies and automate asset generation through CMake.
 
@@ -126,7 +126,7 @@ Provide a responsive, dark, techno-inspired interface served directly by the Pic
 
 ### 6. Memory safety, correctness, and undefined behavior
 
-These are mandatory implementation requirements for all handwritten C++ code, including any legacy classes reused in v2.
+These are mandatory implementation requirements for all handwritten C++ code, including existing classes retained or refactored during implementation.
 
 #### 6.1 Ownership and lifetime
 
@@ -190,7 +190,7 @@ These are mandatory implementation requirements for all handwritten C++ code, in
 - Reserve approximately the first 80% of the Pico 2 W's 4 MiB QSPI flash for firmware (including embedded UI assets) and the remaining 20% for LittleFS. This is flash, not immutable boot ROM.
 - Sector-align the boundary; derive the geometry from a consistent board-specific definition shared by the linker configuration and block-device implementation. For 4 MiB and 4 KiB erase sectors, one suitable boundary is offset 0x333000 (819 firmware sectors, 205 filesystem sectors).
 - Enforce the firmware boundary at link time. Also verify at runtime that filesystem accesses cannot overlap the firmware, exceed the device's physical flash capacity, or violate erase/program alignment.
-- Keep the v2 linker/flash layout separate from legacy targets. The legacy firmware uses a different filesystem offset; do not imply that existing data can be preserved across a changed partition layout. Document backup, migration, and first-install behavior. Do not overwrite an existing Pico or erase data without explicit authorization.
+- Update the existing linker configuration and LittleFS geometry in place. The current filesystem offset differs from the proposed 80/20 boundary; do not imply that existing data can be preserved across a changed partition layout. Document backup, migration, and first-install behavior. Git can restore source code, but cannot restore data overwritten on physical flash. Do not flash an existing Pico or erase persisted data without explicit authorization.
 - Use the SDK's safe flash execution facilities and applicable multicore/interrupt coordination. Ensure memory needed during flash programming is accessible safely; serialize LittleFS access and keep flash operations out of inappropriate network/interrupt callbacks.
 - Version the persisted schema. On startup, validate saved data before activating it and use safe defaults if no usable configuration exists.
 - Save updates using a power-loss-tolerant approach appropriate for LittleFS, including checked write, sync/close, and atomic replacement behavior. Preserve the previous valid configuration if interrupted or if a save fails.
@@ -225,19 +225,29 @@ A clean, readable source tree is an explicit deliverable, not an optional aesthe
 - Follow include-what-you-use where possible. Respect Pico SDK header ordering and transitive declarations where required. Any necessary diagnostic suppression must be narrowly scoped, documented, and justified.
 - Use Prettier for HTML, CSS, TypeScript, JSON, YAML, Markdown, and other supported project files. Use oxlint for TypeScript/JavaScript static analysis, in addition to strict tsc type checking.
 - Provide explicit CMake/package-script targets for formatting, format checking, linting, type checking, and tests. Quality checks must fail on new actionable errors and must be repeatable in CI. Check targets must not unexpectedly rewrite source files.
-- Do not reformat or lint vendored dependencies, generated files, SDK code, or the legacy source tree as if they were newly written code.
+- Apply the project's formatting and linting requirements to its handwritten code, including retained and refactored implementations. Exclude vendored dependencies, generated files, SDK code, and build artifacts from project-authored code checks.
 - Do not silence diagnostics globally or weaken warning settings to achieve a clean build. Distinguish project defects from third-party/toolchain-specific diagnostics.
 
-### 11. Project layout and build isolation
+### 11. Project layout and build organization
 
-- Keep v2-owned firmware implementation, web source, and associated modules under src/v2. Repository-wide build/tool configuration and test infrastructure may live in appropriate top-level locations.
-- Retain the existing root CMakeLists.txt, but add a separate firmware executable target (for example, pled_v2) and separate output artifacts.
-- Do not modify existing legacy source code or change its build behavior. Any unavoidable changes must be documented and approved.
-- Review the existing FileSystem, HttpServer, and WiFi implementations. Reuse or copy them into v2 with minimal changes when they satisfy these requirements; correct any discovered defects or unsafe behavior within v2 and document departures.
-- Keep SDK version, toolchain requirements, and vendored dependency versions compatible with the existing project. Prefer existing dependencies and pin any additional dependencies; justify their inclusion.
+- Implement directly within the existing project. Refactor, replace, move, or remove superseded source files as necessary to achieve the acceptance criteria. Do not create a version-specific source directory, separate version-specific firmware target, or duplicate implementation for rollback. Git is the source of truth for version history and rollback.
+- Preserve the existing organizational boundaries and extend them with cohesive modules as needed:
+  - `src/`: application entry point and application orchestration (including `main.cpp`, `application.cpp`, `application.hpp`, and `lwipopts.h`).
+  - `src/core/`: platform-independent domain logic, including color representation, animations, configuration, validation, and portable hardware interfaces.
+  - `src/platform/pico/`: Pico SDK-specific drivers and adapters, including board constants, LittleFS integration, Wi-Fi, the HTTP server, and PIO programs.
+  - `tests/`: standalone native-host C++ test project and test sources, with test doubles for platform interfaces where appropriate.
+  - `web/`: HTML, CSS, TypeScript source, and other authored frontend assets.
+  - `external/`: existing vendored dependencies, including GoogleTest, nlohmann/json, and LittleFS.
+  - `linker/`: board-specific flash partition and linker configuration.
+- Retain the root `CMakeLists.txt` as the firmware build entry point and continue building the existing `pled` executable and its UF2 artifact. Update the current build configuration rather than creating a parallel firmware project.
+- Maintain `pled_core` in `src/core/CMakeLists.txt` as the shared, hardware-independent library. When it contains compiled implementation files, use a static library with one authoritative source list. Both firmware and native-host tests must consume the same implementation through this target, without duplicating its source list.
+- Maintain `tests/CMakeLists.txt` as an independent native-host build entry point. Do not import the Pico SDK or cross-compile GoogleTest for the host test project. Use separate build directories for the firmware and host tests because they require different compiler toolchains.
+- Review the existing FileSystem, HttpServer, and WiFi implementations. Reuse working code in place, correcting defects and refactoring as necessary to satisfy all acceptance criteria. Do not retain obsolete implementations merely for source rollback.
+- Retain and extend existing tool configuration, including the Pico VS Code extension integration, .clang-format, .clang-tidy, .prettierrc, package.json, package-lock.json, and vitest.config.ts. Use the existing frontend test infrastructure and add missing quality checks as needed.
+- Keep SDK version, toolchain requirements, and vendored dependency versions compatible with the existing project. Prefer established dependencies and pin any additional dependencies; justify their inclusion.
 - Support reproducible CMake builds on the existing development environment, with portable paths and instructions for other supported platforms.
-- Generate v2 assets and intermediate files in the build tree, not beside handwritten source. Ensure changes to frontend sources trigger regeneration before firmware linking.
-- Verify that both the legacy and v2 firmware targets still build.
+- Generate compiled frontend assets and intermediate files in the build tree, not beside handwritten source. Ensure changes to frontend sources trigger regeneration before firmware linking.
+- Keep changes focused on the project requirements. Preserve unrelated user modifications and Git history; do not perform destructive Git operations.
 
 ### 12. Tests and definition of done
 
@@ -258,8 +268,8 @@ Run native C++ tests under AddressSanitizer and UndefinedBehaviorSanitizer where
 
 #### Target verification
 
-- Successfully compile and link v2 in Debug and Release configurations using the Pico SDK for pico2_w. Verify the linker-enforced partition limit and generated UF2.
-- Demonstrate that the legacy firmware remains buildable.
+- Successfully compile and link the existing firmware target in Debug and Release configurations using the Pico SDK for pico2_w. Verify the linker-enforced partition limit and generated UF2.
+- Successfully configure, build, and run the native-host C++ test project independently of the Pico cross-compilation toolchain. Run the frontend test suite as part of verification.
 - Pass all applicable formatting, linting, type-checking, and automated test targets.
 - Provide a hardware smoke-test checklist for each supported LED protocol, mixed outputs, Wi-Fi behavior, HTTP responsiveness, safe startup, persistence after power cycling, and recovery from errors.
 - Never claim hardware verification has occurred without actually performing it. Clearly distinguish host tests, cross-compilation, and tests still requiring a physical Pico or LED hardware.

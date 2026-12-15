@@ -7,7 +7,7 @@
 #include <hardware/pio.h>
 #include <pico/time.h>
 
-#include "file_system.hpp"
+#include "platform/pico/file_system.hpp"
 #include "ws2812.pio.h"
 
 Application::Application(FileSystem& fs,

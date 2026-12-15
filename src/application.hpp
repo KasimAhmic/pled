@@ -2,8 +2,9 @@
 
 #include <cstdint>
 
-#include "file_system.hpp"
-#include "hardware/pio.h"
+#include <hardware/pio.h>
+
+#include "platform/pico/file_system.hpp"
 
 constexpr std::uint32_t rgbw(std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t w) {
   return (std::uint32_t{g} << 24) | (std::uint32_t{r} << 16) | (std::uint32_t{b} << 8) | std::uint32_t{w};
