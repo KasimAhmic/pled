@@ -182,7 +182,7 @@ These are mandatory implementation requirements for all handwritten C++ code, in
 - Limit headers, request bodies, JSON nesting, open connections, queued work, and request lifetime. Handle malformed, incomplete, oversized, and slow requests safely.
 - Protect state-changing operations against unintended cross-origin requests. Keep mutation endpoints off GET, require the intended content type, implement a deliberate same-origin/CSRF policy, and do not enable unrestricted CORS.
 - Assume HTTP is local-network-only unless authentication and transport security are explicitly implemented. Document this trust model; do not expose the service directly to the Internet.
-- Keep credentials out of committed source, generated public assets, configuration exports, and logs. Provide a documented provisioning/configuration mechanism.
+- Keep credentials out of committed source, generated public assets, configuration exports, and logs. Wi-Fi credentials must be provisioned through the USB serial interface described below; do not expose an HTTP endpoint for reading or changing Wi-Fi passwords.
 
 ### 8. Configuration persistence and flash safety
 
@@ -198,7 +198,32 @@ These are mandatory implementation requirements for all handwritten C++ code, in
 - Do not write settings repeatedly during rendering or while the user adjusts controls. Only persist on an explicit Save or other documented maintenance operation.
 - Verify saved configurations across reboot and demonstrate recovery from invalid, obsolete, and interrupted writes.
 
-### 9. Responsiveness and reliability
+### 9. USB serial Wi-Fi provisioning
+
+Implement firmware-side Wi-Fi provisioning over the Pico's USB CDC serial interface during normal firmware operation, without requiring BOOTSEL mode, an existing network connection, a firmware rebuild, or hardcoded credentials.
+
+- Enable provisioning when the device has no valid saved Wi-Fi credentials, and support deliberate USB-only re-provisioning of an already configured device. Document the activation and authorization policy; treat local USB access as the provisioning trust boundary, and do not expose the provisioning channel through the network.
+- Define and document a small, versioned, machine-readable serial protocol that a future host application can implement. Use bounded, newline-delimited UTF-8 JSON messages with an explicit command, protocol version, SSID, and password. Support the Wi-Fi authentication mode(s) documented by the firmware and allow valid credential characters without silent truncation or alteration. Document the exact framing, schema, supported authentication modes, and limits.
+- Example request (illustrative wire format; finalize and document the exact schema):
+
+  ```json
+  {"version":1,"command":"wifi.configure","ssid":"ExampleNetwork","password":"example-password"}
+  ```
+
+- Read the serial stream incrementally using bounded buffers. Correctly handle partial or fragmented messages, multiple messages in a read, accepted line endings, disconnects, incomplete-message timeouts, malformed JSON, duplicate fields, unsupported commands or versions, and oversized messages. Discard invalid input safely and resynchronize at the next message boundary.
+- Apply the same strict validation principles, checked arithmetic, bounded allocation, and memory-safety requirements used for HTTP input. Validate credential byte lengths and contents for the supported Wi-Fi authentication mode and SDK interface. Never pass an unterminated string or invalid buffer to the SDK.
+- Never echo received credential data. Keep machine-readable provisioning responses unambiguous and separable from diagnostic logging, using an appropriate framing convention or separate CDC interface.
+- On a valid provisioning request, stage the candidate credentials in volatile memory. Attempt Wi-Fi association and obtain usable network configuration with a bounded timeout. Do not require Internet connectivity.
+- Only after successful network connection, persist the candidate credentials in a dedicated, versioned LittleFS configuration file using the checked, power-loss-tolerant storage mechanism described above. Report success only after persistence has completed. Preserve the previous valid credentials until the replacement has been validated and successfully persisted.
+- Invalid input, failed association, timeout, or failed persistence must not overwrite existing credentials. Restore the previous connection configuration and attempt reconnection where applicable. If no prior valid credentials exist, remain available for provisioning. Report failure without revealing the supplied password.
+- Return documented machine-readable status and result messages, including stable error codes for invalid input, unsupported authentication, busy, timeout/connection failure, and persistence failure. Distinguish receipt of a valid request from completion of provisioning. Allow only bounded concurrent provisioning work.
+- On subsequent boots, load and validate the saved Wi-Fi settings from LittleFS and attempt connection automatically. Temporary network unavailability must not delete the saved settings or require re-provisioning.
+- Wi-Fi credentials must be stored separately from LED configurations and excluded from LED configuration import/export, HTTP responses, diagnostic logs, and ordinary LED Apply/Save operations.
+- Minimize credential copies; release or securely clear temporary credential buffers where practical. Document that USB provisioning does not provide encryption at rest and that deletion from wear-leveled flash is not a guaranteed secure erasure mechanism.
+- Provisioning must not indefinitely block the main loop, animation playback, or normal application startup. Perform Wi-Fi connections and filesystem operations in appropriate execution contexts, following the existing concurrency and flash-safety requirements.
+- Keep the implementation limited to the firmware and its protocol documentation, tests, and minimal manual verification instructions. A desktop/CLI provisioning application, USB mass-storage provisioning, and temporary Wi-Fi access-point provisioning are explicitly out of scope for this implementation.
+
+### 10. Responsiveness and reliability
 
 - Use non-blocking or bounded state-machine-based operations for animations, networking, Wi-Fi connection/reconnection, and background work.
 - Do not block indefinitely waiting for a network client, Wi-Fi connection, peripheral, or hardware resource.
@@ -207,7 +232,7 @@ These are mandatory implementation requirements for all handwritten C++ code, in
 - Document the target frame rate, maximum supported simultaneous outputs and pixels, timing/resource tradeoffs, and any briefly unavoidable latency caused by flash operations.
 - Measure firmware size and representative RAM consumption. Test responsiveness under concurrent animation playback and HTTP traffic; report any hardware measurements that have not been performed.
 
-### 10. Formatting, readability, and code quality
+### 11. Formatting, readability, and code quality
 
 A clean, readable source tree is an explicit deliverable, not an optional aesthetic preference.
 
@@ -228,7 +253,7 @@ A clean, readable source tree is an explicit deliverable, not an optional aesthe
 - Apply the project's formatting and linting requirements to its handwritten code, including retained and refactored implementations. Exclude vendored dependencies, generated files, SDK code, and build artifacts from project-authored code checks.
 - Do not silence diagnostics globally or weaken warning settings to achieve a clean build. Distinguish project defects from third-party/toolchain-specific diagnostics.
 
-### 11. Project layout and build organization
+### 12. Project layout and build organization
 
 - Implement directly within the existing project. Refactor, replace, move, or remove superseded source files as necessary to achieve the acceptance criteria. Do not create a version-specific source directory, separate version-specific firmware target, or duplicate implementation for rollback. Git is the source of truth for version history and rollback.
 - Preserve the existing organizational boundaries and extend them with cohesive modules as needed:
@@ -249,7 +274,7 @@ A clean, readable source tree is an explicit deliverable, not an optional aesthe
 - Generate compiled frontend assets and intermediate files in the build tree, not beside handwritten source. Ensure changes to frontend sources trigger regeneration before firmware linking.
 - Keep changes focused on the project requirements. Preserve unrelated user modifications and Git history; do not perform destructive Git operations.
 
-### 12. Tests and definition of done
+### 13. Tests and definition of done
 
 The implementation is not complete merely because it compiles.
 
@@ -262,6 +287,7 @@ Provide deterministic native-host tests for hardware-independent logic and tests
 - Conflicting GPIO/PWM/PIO allocations, mirrored outputs and daisy-chain segments, failed activation, correct rollback, and resource release.
 - Persistence behavior, LittleFS bounds, save failure, interrupted-write simulation, and restoration of prior valid configuration.
 - Wi-Fi reconnect behavior and repeated initialization/shutdown where applicable.
+- USB serial provisioning, including fragmented and concatenated input, message size and timeout limits, credential validation, redacted responses, first provisioning, successful replacement, failed connection or persistence, recovery of previously saved settings, and automatic reconnection after restart. Assert that LED configuration export and logging never disclose passwords.
 - Web UI import/export, pin selection, editing, per-pixel configuration, power calculations, Apply/Save semantics, and request failure handling.
 
 Run native C++ tests under AddressSanitizer and UndefinedBehaviorSanitizer where supported by the host toolchain. Use additional race detection for concurrent host logic where practical. Include malformed-input corpus or fuzz testing for the configuration parser and validation boundary. Sanitizers supplement rather than replace code review and target-specific tests.
@@ -271,7 +297,7 @@ Run native C++ tests under AddressSanitizer and UndefinedBehaviorSanitizer where
 - Successfully compile and link the existing firmware target in Debug and Release configurations using the Pico SDK for pico2_w. Verify the linker-enforced partition limit and generated UF2.
 - Successfully configure, build, and run the native-host C++ test project independently of the Pico cross-compilation toolchain. Run the frontend test suite as part of verification.
 - Pass all applicable formatting, linting, type-checking, and automated test targets.
-- Provide a hardware smoke-test checklist for each supported LED protocol, mixed outputs, Wi-Fi behavior, HTTP responsiveness, safe startup, persistence after power cycling, and recovery from errors.
+- Provide a hardware smoke-test checklist for each supported LED protocol, mixed outputs, Wi-Fi behavior, USB serial provisioning on first boot and re-provisioning, HTTP responsiveness, safe startup, persistence after power cycling, and recovery from errors.
 - Never claim hardware verification has occurred without actually performing it. Clearly distinguish host tests, cross-compilation, and tests still requiring a physical Pico or LED hardware.
 
 #### Handoff
@@ -279,7 +305,7 @@ Run native C++ tests under AddressSanitizer and UndefinedBehaviorSanitizer where
 Deliver:
 
 - Complete source and build tooling.
-- Documentation for building, flashing, wiring, power requirements, configuration schema, API usage, supported limits, and recovery.
+- Documentation for building, flashing, wiring, power requirements, configuration schema, API usage, supported limits, and recovery. Include the USB serial provisioning protocol, example requests and responses, and a manual procedure for testing it without a dedicated host application.
 - A concise architecture overview explaining ownership, allocation strategy, execution contexts, and how to add new LED drivers and effects.
 - A final implementation report mapping every acceptance-criteria section to its implementation and test evidence, including known limitations, unresolved issues, and work requiring physical hardware.
 - No knowingly unresolved memory-safety defects, undefined behavior, silent validation failures, or unsupported features presented as implemented.
