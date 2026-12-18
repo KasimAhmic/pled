@@ -1,6 +1,7 @@
 import { type Power, budget, defaultLoad, defaultPower } from './power';
 import { preview } from './preview';
 import { profiles } from './profiles';
+import { type Schedule, enabled, knownZone, localMinute, timeZones } from './schedule';
 import {
   type Color,
   type Config,
@@ -97,11 +98,12 @@ function choice<Value extends string>(
   value: Value,
   values: readonly Value[],
   onChange: (option: Value) => void,
+  labels?: Partial<Record<Value, string>>,
 ) {
   const select = node('select');
 
   for (const item of values) {
-    const opt = node('option', item);
+    const opt = node('option', labels?.[item] ?? item);
     opt.value = item;
     select.append(opt);
   }
@@ -326,6 +328,92 @@ function setRegion(first: number, count: number, individual: boolean) {
   changed();
 }
 
+function scheduleEditor(parent: HTMLElement, output?: Output) {
+  if (!device.caps.scheduling) {
+    return;
+  }
+
+  const block = node('fieldset');
+  block.className = 'schedule-card';
+  block.append(node('legend', output ? 'Output power schedule' : 'Global power schedule'));
+  parent.append(block);
+  const fields = group(block);
+  const policy = output ? output.schedule : device.draft.globalSchedule;
+  const commit = (next: Schedule) => {
+    if (output) {
+      output.schedule = next;
+    } else {
+      device.draft.globalSchedule = next;
+    }
+
+    changed();
+  };
+
+  if (!output) {
+    choice(fields, 'Installation timezone', device.draft.timeZone ?? 'UTC', timeZones, (zone) => {
+      device.draft.timeZone = zone;
+      changed();
+    });
+
+    const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    if (knownZone(browserZone) && browserZone !== (device.draft.timeZone ?? 'UTC')) {
+      button(block, 'Use browser timezone · ' + browserZone, () => {
+        device.draft.timeZone = browserZone;
+        changed();
+      });
+    }
+  }
+
+  const modes: Schedule['mode'][] = output ? ['on', 'off', 'daily'] : ['device', 'on', 'off', 'daily'];
+  choice(
+    fields,
+    output ? 'Output policy' : 'Global policy',
+    policy?.mode ?? (output ? 'on' : 'device'),
+    modes,
+    (mode) => {
+      if (mode === 'daily' && !device.draft.timeZone) {
+        device.draft.timeZone = 'UTC';
+      }
+
+      commit(mode === 'daily' ? { mode, onMinute: 1200, offMinute: 0 } : { mode });
+    },
+    { device: 'Use output schedules', on: 'Always on', off: 'Always off', daily: 'Daily window' },
+  );
+
+  if (policy?.mode === 'daily') {
+    for (const [key, label] of [
+      ['onMinute', 'Turn on at'],
+      ['offMinute', 'Turn off at'],
+    ] as const) {
+      const input = node('input');
+      input.type = 'time';
+      input.value = [Math.floor(policy[key] / 60), policy[key] % 60]
+        .map((part) => String(part).padStart(2, '0'))
+        .join(':');
+      input.onchange = () =>
+        attempt(() => {
+          check(/^\d{2}:\d{2}$/.test(input.value), 'Enter a time in hours and minutes.');
+          const minute = Number(input.value.slice(0, 2)) * 60 + Number(input.value.slice(3));
+          check(
+            minute < 1440 && minute !== policy[key === 'onMinute' ? 'offMinute' : 'onMinute'],
+            'Choose different on and off times.',
+          );
+          commit({ ...policy, [key]: minute });
+        });
+      field(fields, label, input);
+    }
+
+    block.append(
+      node('small', 'Times follow the installation clock. An earlier off time ends the window the next day.'),
+    );
+  }
+
+  if (output && device.draft.globalSchedule && device.draft.globalSchedule.mode !== 'device') {
+    block.append(node('small', 'The global policy currently controls this output.'));
+  }
+}
+
 function drawRack() {
   const root = el('rack');
   root.replaceChildren();
@@ -359,6 +447,7 @@ function drawRack() {
       device.draft.brightness = brightness;
     }),
   );
+  scheduleEditor(root);
 }
 
 function colorFields(parent: HTMLElement, label: string, color: Color, white: boolean, commit = () => {}) {
@@ -556,6 +645,10 @@ function drawEditor() {
   choice(fields, 'Protocol', output.protocol, protocols, (protocol) => {
     const next = makeOutput(protocol);
     assignPins(device.draft, next, selected);
+    if (output.schedule) {
+      next.schedule = output.schedule;
+    }
+
     next.name = output.name ?? protocol;
     device.draft.outputs[selected] = next;
     device.draft.regions = device.draft.regions.filter((region) => region.output !== selected);
@@ -664,6 +757,7 @@ function drawEditor() {
   }
 
   const selectedRegion = device.draft.regions[regionIndex];
+  scheduleEditor(root, output);
   root.append(node('h3', 'Effect assignment'));
 
   if (digital(output.protocol)) {
@@ -848,6 +942,13 @@ function paint() {
   if (!showPower && strip && output) {
     const ms = Math.floor(performance.now() - epoch);
 
+    const active = enabled(
+      device.draft.globalSchedule,
+      output.schedule,
+      localMinute(device.draft.timeZone ?? 'UTC', Date.now()),
+    );
+    strip.title = 'Preview uses the browser clock in the installation timezone';
+
     Array.from(strip.children).forEach((el, pixelIndex) => {
       if (!(el instanceof HTMLElement)) {
         return;
@@ -869,7 +970,7 @@ function paint() {
         ms,
         pixelIndex - (region?.first ?? 0),
         region?.count ?? output.count,
-        device.draft.brightness,
+        active ? device.draft.brightness : 0,
       );
 
       if (output.protocol === 'single' || output.protocol === 'strip') {

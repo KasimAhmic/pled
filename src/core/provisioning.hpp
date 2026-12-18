@@ -55,6 +55,10 @@ namespace pled {
     [[nodiscard]] Reply submit(std::string_view line);
     [[nodiscard]] Reply update(std::uint64_t now_ms);
 
+    [[nodiscard]] bool online() const {
+      return this->phase_ == Phase::Online;
+    }
+
   private:
     enum class Phase { Idle, Join, Connecting, Online, Retry };
     Network& network_;

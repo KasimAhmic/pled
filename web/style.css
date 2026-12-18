@@ -1354,6 +1354,7 @@ footer {
   box-shadow: 0 0 5px var(--pixel);
 }
 
+.schedule-card,
 .color-card {
   min-width: 0;
   margin: 0.7rem 0;
@@ -1362,10 +1363,17 @@ footer {
   border-radius: 5px;
 }
 
+.schedule-card legend,
 .color-card legend {
   padding: 0 0.35rem;
   color: var(--accent);
   font: 0.76rem var(--mono);
+}
+
+.schedule-card small {
+  display: block;
+  margin: 0.4rem 0;
+  color: var(--muted);
 }
 
 .color-card input[type='color'] {

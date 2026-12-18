@@ -8,6 +8,7 @@
 
 #include "animation.hpp"
 #include "color.hpp"
+#include "schedule.hpp"
 
 namespace pled {
   inline constexpr unsigned max_outputs = 8;
@@ -27,6 +28,7 @@ namespace pled {
     std::uint16_t count{1};
     std::uint8_t copies{1}; // Physically parallel loads or strips on this signal.
     bool active_low{};
+    Schedule schedule{};
     Effect effect{};
   };
 
@@ -44,6 +46,8 @@ namespace pled {
     std::uint8_t brightness{255};
     std::array<Output, max_outputs> outputs{};
     std::array<Region, max_regions> regions{};
+    Schedule global_schedule{ScheduleMode::Device};
+    ZoneId zone{};
   };
 
   struct Resources {

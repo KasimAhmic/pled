@@ -46,6 +46,20 @@ The calculator includes 38 explicitly estimated profiles. Override voltage, per-
 
 USB mode permits VBUS and 3V3 loads within the entered path budget. Shared mode counts the external LED branch and the Pico branch against one source. Dedicated mode budgets independent LED supplies separately from USB. With multiple independent supplies, assign each load to its actual supply. Never count one PSU twice. The USB planning cap is 500 mA before headroom. Direct GPIO planning caps are 4 mA per signal and 32 mA combined. These are conservative software limits. Verify the real source, regulator, connector, cable, switch, thermal limits and LED idle current. For simultaneous USB and external power, use the board's documented isolation arrangements to prevent backfeeding. [Pico 2 W datasheet, sections 2.1 and 3.5](https://datasheets.raspberrypi.com/picow/pico-2-w-datasheet.pdf)
 
+## Network time
+
+On boot, the first usable Wi-Fi connection starts an asynchronous SNTP request to `pool.ntp.org` over UDP port 123. After each successful response lwIP schedules the next request in five minutes and handles retries after failures. `NtpClient::instance().unix_time_us()` returns an empty optional until the first sample, then returns UTC microseconds since the Unix epoch. Between samples it advances from the Pico’s monotonic timer, including during Wi-Fi outages. A reboot requires a fresh sample.
+
+## LED power schedules
+
+Under **Global power schedule**, select the timezone where the LEDs are installed. Choose **Use output schedules** to give each output its own policy, or choose **Always on**, **Always off**, or **Daily window** to override all outputs. Apply activates the edits. Save keeps them across reboots.
+
+For example, select `America/New_York` and enter 20:00 to 00:00. The LEDs turn on at 8 PM local time in both summer and winter and turn off at midnight. Windows include their starting minute and exclude their ending minute. During a forward clock change, skipped local minutes never occur. During a backward change, repeated minutes follow the schedule both times. A scheduled output stays dark until the first UTC sample after boot. The browser preview uses the computer’s clock.
+
+The Pico and editor use the same bundled timezone rules. Schedules run with the editor closed and continue across leap days and clock changes. A future government rule change requires a firmware update containing revised timezone data. [Dataset maintenance and physical tests](LED_SCHEDULING_PLAN.md)
+
+A complete configuration for an active-low LED scheduled from 8 PM to midnight is included in the shared test fixtures. [Scheduled output example](tests/fixtures/scheduled.json)
+
 ## LAN API
 
 Use the board's numeric IPv4 address from USB diagnostics or the router's DHCP table. HTTP/1.1 with one request per connection is supported. This service trusts clients on the local LAN. It has no login or transport encryption. Keep it off public networks. State changes require POST, an explicit Content-Length, `Content-Type: application/json` and `X-PLED: 1`. Host must match the local address. When present, Origin must match the local HTTP origin. The server omits CORS grants and rejects transfer encoding and ambiguous framing.
@@ -61,7 +75,7 @@ Errors contain a stable `code`, a `path` and a `message`. A conflicting GPIO, ov
 
 ## Configuration schema
 
-The top-level fields are `version` (1), `brightness` (0–255), `outputs`, `regions` and optional `power`. Unknown or duplicate fields are rejected. Numbers use unsigned integer literals. A complete importable example is shared with the firmware and UI tests. [Previous-version import example](tests/fixtures/legacy.json)
+The top-level fields are `version` (1), `brightness` (0–255), `outputs`, `regions` and optional `power`, `timeZone` (default `UTC`) and `globalSchedule` (default `{"mode":"device"}`). Unknown or duplicate fields are rejected. Numbers use unsigned integer literals. A complete importable example is shared with the firmware and UI tests. [Previous-version import example](tests/fixtures/legacy.json)
 
 | Output field     | Accepted values                                                                                   |
 | ---------------- | ------------------------------------------------------------------------------------------------- |
@@ -71,7 +85,10 @@ The top-level fields are `version` (1), `brightness` (0–255), `outputs`, `regi
 | pins             | GPIO numbers in intensity, RGB, RGBW, data or data/clock order according to protocol              |
 | order            | Empty string for ordinary channels. A permutation of RGB for WS2812B/APA102 or RGBW for SK6812    |
 | count, copies    | Logical pixels on this bus and physically parallel copies (1–255). Ordinary channels have count 1 |
+| schedule         | Optional power policy. Defaults to `{"mode":"on"}`                                                |
 | effect           | Animation object described below                                                                  |
+
+For a daily policy, supply distinct local minutes from 0 through 1439, for example `{"mode":"daily","onMinute":1200,"offMinute":0}`. Manual policies use only `mode`. Both levels accept `on`, `off` and `daily`. Only the global level accepts `device`. The capabilities field `scheduling` indicates support.
 
 An effect requires `kind` and `color`. Colors are four bytes in R,G,B,W order. Single-channel hardware uses R. Each effect can set `brightness` (default 255). Animated effects loop continuously over `period` milliseconds (1–60000, default 1000). A fade interpolates to `target` and back. Blink uses half-period on/off. Rainbow cycles through six hues. Chase uses `trail` (0–255) as the brightness factor for successive trailing pixels, up to 16 positions. Sequence interpolates cyclically through 1–8 equally spaced RGBW colors in `steps`. The editor shows one numbered card for each color. For sequences, Color 1 is the first rendered keyframe. Older `legacy` effects load as a dim red chase. Older duration and repeat fields are accepted and ignored.
 

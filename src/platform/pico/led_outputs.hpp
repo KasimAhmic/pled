@@ -20,7 +20,7 @@ public:
   [[nodiscard]] bool idle(std::uint64_t now_us) override;
   [[nodiscard]] bool activate(const pled::Configuration& config) override;
   void release(const pled::Configuration& config) override;
-  void frame(const pled::Configuration& config, std::uint64_t elapsed_ms, bool off) override;
+  void frame(const pled::Configuration& config, std::uint64_t elapsed_ms, std::uint8_t enabled_outputs) override;
 
 private:
   struct Bus {

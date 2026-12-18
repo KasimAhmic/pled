@@ -46,6 +46,11 @@ it('edits the live workspace, renders wiring, and sends the edited snapshot', as
   change(control('Output type'), 'sk6812');
   click('Add output');
   change(control('Output name'), 'Shelf lights');
+  change(control('Installation timezone'), 'Australia/Lord_Howe');
+  change(control('Output policy'), 'daily');
+  change(control('Turn on at'), '19:45');
+  change(control('Global policy'), 'off');
+  expect(document.querySelector('#editor')?.textContent).toContain('global policy currently controls');
   change(control('Logical pixels'), '6');
   change(control('Data'), '6');
   expect(document.querySelectorAll('#preview button')).toHaveLength(6);
@@ -90,6 +95,9 @@ it('edits the live workspace, renders wiring, and sends the edited snapshot', as
   click('Apply');
   await vi.waitFor(() => expect(document.getElementById('status')?.textContent).toContain('Applied in RAM'));
   const sent = JSON.parse(String(fetcher.mock.calls.at(-1)?.[1]?.body));
+  expect(sent.timeZone).toBe('Australia/Lord_Howe');
+  expect(sent.globalSchedule).toEqual({ mode: 'off' });
+  expect(sent.outputs[0].schedule).toEqual({ mode: 'daily', onMinute: 1185, offMinute: 0 });
   expect(sent.outputs).toHaveLength(1);
   expect(sent.regions[0].first).toBe(2);
   expect(sent.outputs[0].name).toBe('Shelf lights');
@@ -112,5 +120,6 @@ it('edits the live workspace, renders wiring, and sends the edited snapshot', as
   await vi.waitFor(() => expect(document.querySelector('#connect')?.hasAttribute('disabled')).toBe(false));
   click('Segment 2 · 3–4');
   expect(control('Segment length').value).toBe('2');
+  expect(control('Turn on at').value).toBe('19:45');
   expect(control('RGB').value).toBe('#123456');
 });

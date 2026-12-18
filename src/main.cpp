@@ -13,6 +13,7 @@
 #include "file_system.hpp"
 #include "http_server.hpp"
 #include "led_outputs.hpp"
+#include "ntp_client.hpp"
 #include "provisioning.hpp"
 #include "record_store.hpp"
 #include "settings.hpp"
@@ -153,7 +154,7 @@ int main() {
       cyw43_arch_poll();
     }
 
-    app.update(time_us_64());
+    app.update(time_us_64(), NtpClient::instance().unix_time_us());
     settings.update();
     const auto now = time_us_64() / 1000;
     http_server.update(now);
@@ -163,5 +164,9 @@ int main() {
     }
 
     reply(provisioning.update(now));
+
+    if (provisioning.online()) {
+      NtpClient::instance().start();
+    }
   }
 }

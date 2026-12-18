@@ -44,6 +44,17 @@
 #define LWIP_TCP 1
 #define LWIP_UDP 1
 #define LWIP_DNS 1
+#include "platform/pico/ntp_hooks.h" // IWYU pragma: keep (callbacks expanded by lwIP's SNTP module)
+#define SNTP_SERVER_DNS 1
+#define SNTP_SERVER_ADDRESS "pool.ntp.org"
+#define SNTP_UPDATE_DELAY 300000
+#define SNTP_STARTUP_DELAY 0
+#define SNTP_CHECK_RESPONSE 2
+#define SNTP_SET_SYSTEM_TIME_US(seconds, micros) pled_ntp_set_time(seconds, micros)
+#define SNTP_GET_SYSTEM_TIME(seconds, micros) pled_ntp_get_time(&(seconds), &(micros))
+// The SNTP application schedules timers in addition to lwIP's protocol timers.
+#define MEMP_NUM_SYS_TIMEOUT (LWIP_NUM_SYS_TIMEOUT_INTERNAL + 2)
+#define MEMP_NUM_UDP_PCB 5
 #define LWIP_TCP_KEEPALIVE 1
 #define LWIP_NETIF_TX_SINGLE_PBUF 1
 #define DHCP_DOES_ARP_CHECK 0

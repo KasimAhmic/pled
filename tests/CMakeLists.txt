@@ -49,8 +49,11 @@ add_subdirectory(
 
 add_executable(${PROJECT_NAME}
     power_test.cpp
+    schedule_test.cpp
     application_test.cpp
     ../src/platform/pico/http_server.cpp
+    ../src/platform/pico/ntp_client.cpp
+    ntp_client_test.cpp
     http_transport_test.cpp
     http_test.cpp
     config_parser_test.cpp

@@ -295,12 +295,14 @@ void LedOutputs::release(const pled::Configuration& config) {
   this->owned_slices_ = 0;
 }
 
-void LedOutputs::frame(const pled::Configuration& config, std::uint64_t elapsed_ms, bool off) {
+void LedOutputs::frame(const pled::Configuration& config, std::uint64_t elapsed_ms, std::uint8_t enabled_outputs) {
   unsigned digital_bus = 0;
 
   for (unsigned output_index = 0; output_index < config.output_count; ++output_index) {
     const auto& output = config.outputs[output_index];
     const auto type    = *pled::geometry(output.protocol);
+
+    const bool off = (enabled_outputs & (1u << output_index)) == 0;
 
     if (!type.addressable) {
       const auto color = off ? pled::Color{} : pled::render_pixel(config, output_index, 0, elapsed_ms);

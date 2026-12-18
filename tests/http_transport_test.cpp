@@ -37,7 +37,7 @@ namespace {
 
     void release(const pled::Configuration&) override {}
 
-    void frame(const pled::Configuration&, std::uint64_t, bool) override {
+    void frame(const pled::Configuration&, std::uint64_t, std::uint8_t) override {
       ++this->frames;
     }
 

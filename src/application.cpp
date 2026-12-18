@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "configuration.hpp"
+#include "schedule.hpp"
 
 Application::~Application() {
   this->outputs_.release(this->active_);
@@ -27,7 +28,7 @@ std::optional<pled::Error> Application::apply(const pled::Configuration& candida
   return std::nullopt;
 }
 
-void Application::update(std::uint64_t now) {
+void Application::update(std::uint64_t now, std::optional<std::uint64_t> unix_time_us) {
   this->now_ = now;
 
   if (!this->outputs_.idle(now)) {
@@ -40,7 +41,7 @@ void Application::update(std::uint64_t now) {
   }
 
   if (this->phase_ == Phase::Blank) {
-    this->outputs_.frame(this->active_, 0, true);
+    this->outputs_.frame(this->active_, 0, 0);
 
     this->phase_ = Phase::SwitchOutputs;
 
@@ -62,14 +63,23 @@ void Application::update(std::uint64_t now) {
     }
 
     this->phase_ = Phase::Running;
-    this->outputs_.frame(this->active_, 0, true);
+    this->outputs_.frame(this->active_, 0, 0);
     this->last_frame_ = now;
 
     return;
   }
 
   if (now - this->last_frame_ >= 20000u) {
-    this->outputs_.frame(this->active_, (now - this->started_) / 1000, false);
+    const auto minute = pled::local_minute(this->active_.zone, unix_time_us);
+    std::uint8_t enabled{};
+
+    for (unsigned index = 0; index < this->active_.output_count; ++index) {
+      if (pled::output_enabled(this->active_.global_schedule, this->active_.outputs[index].schedule, minute)) {
+        enabled |= static_cast<std::uint8_t>(1u << index);
+      }
+    }
+
+    this->outputs_.frame(this->active_, (now - this->started_) / 1000, enabled);
     this->last_frame_ = now;
   }
 }

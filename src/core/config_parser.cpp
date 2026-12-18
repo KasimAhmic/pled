@@ -17,6 +17,7 @@
 #include "color.hpp"
 #include "configuration.hpp"
 #include "power.hpp"
+#include "schedule.hpp"
 
 namespace {
   enum class Kind { Object, Array, Text, Integer, Boolean };
@@ -321,8 +322,40 @@ namespace {
     return true;
   }
 
+  bool schedule(const Document& doc, const Node* node, Schedule& target, bool global) {
+    if (!node) {
+      return true;
+    }
+
+    constexpr std::array<std::string_view, 4> modes{"device", "on", "off", "daily"};
+
+    if (!doc.fields(*node, {"mode", "onMinute", "offMinute"}) ||
+        !enumeration(doc.field(*node, "mode"), modes, target.mode)) {
+      return false;
+    }
+
+    const auto* start = doc.field(*node, "onMinute");
+    const auto* end   = doc.field(*node, "offMinute");
+
+    if (target.mode == ScheduleMode::Daily) {
+      return integer(start, target.on_minute) && integer(end, target.off_minute) && valid_schedule(target, global);
+    }
+
+    return !start && !end && valid_schedule(target, global);
+  }
+
   bool output(const Document& doc, const Node& node, Output& target) {
-    if (!doc.fields(node, {"name", "protocol", "drive", "pins", "order", "count", "copies", "activeLow", "effect"})) {
+    if (!doc.fields(node,
+                    {"name",
+                     "protocol",
+                     "drive",
+                     "pins",
+                     "order",
+                     "count",
+                     "copies",
+                     "activeLow",
+                     "effect",
+                     "schedule"})) {
       return false;
     }
 
@@ -351,7 +384,8 @@ namespace {
     target.order      = {};
     std::ranges::copy(order->text, target.order.begin());
 
-    return doc.array(doc.field(node, "pins"),
+    return schedule(doc, doc.field(node, "schedule"), target.schedule, false) &&
+           doc.array(doc.field(node, "pins"),
                      type.pins,
                      type.pins,
                      [&](unsigned pin_index, const Node& pin) { return integer(&pin, target.pins[pin_index]); }) &&
@@ -464,10 +498,27 @@ namespace pled {
     const Node& root = doc.root();
     unsigned version{};
 
-    if (!doc.fields(root, {"version", "brightness", "outputs", "regions", "power"}) ||
+    if (!doc.fields(root, {"version", "brightness", "outputs", "regions", "power", "timeZone", "globalSchedule"}) ||
         !integer(doc.field(root, "version"), version) || version != 1 ||
         !integer(doc.field(root, "brightness"), destination.brightness)) {
       return Error{"invalid_schema"};
+    }
+
+    destination.zone            = 0;
+    destination.global_schedule = {ScheduleMode::Device};
+
+    if (const auto* zone = doc.field(root, "timeZone")) {
+      const auto id = find_zone(zone->text);
+
+      if (zone->kind != Kind::Text || !id) {
+        return Error{"invalid_time_zone"};
+      }
+
+      destination.zone = *id;
+    }
+
+    if (!schedule(doc, doc.field(root, "globalSchedule"), destination.global_schedule, true)) {
+      return Error{"invalid_schedule"};
     }
 
     destination.output_count = 0;

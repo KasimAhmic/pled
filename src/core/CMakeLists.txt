@@ -20,7 +20,17 @@ if(MSVC)
     target_compile_options(lfs PRIVATE /Zc:preprocessor)
 endif()
 
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(tz_generator "${CMAKE_CURRENT_SOURCE_DIR}/../../tools/timezones.py")
+set(tz_database "${CMAKE_CURRENT_SOURCE_DIR}/../../external/tzdb/zones.json")
+set(tz_header "${CMAKE_CURRENT_BINARY_DIR}/generated/zone_tables.inc")
+add_custom_command(OUTPUT "${tz_header}"
+    COMMAND "${Python3_EXECUTABLE}" "${tz_generator}" --header "${tz_header}"
+    DEPENDS "${tz_generator}" "${tz_database}"
+    VERBATIM)
+
 add_library(pled_core STATIC
+    "${tz_header}"
     ../application.cpp
     ../settings.cpp
     animation.cpp
@@ -30,6 +40,7 @@ add_library(pled_core STATIC
     power.cpp
     provisioning.cpp
     record_store.cpp
+    schedule.cpp
     usb_protocol.cpp
 )
 target_include_directories(pled_core PUBLIC

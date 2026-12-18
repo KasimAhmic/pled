@@ -11,6 +11,7 @@
 #include "color.hpp"
 #include "config_parser.hpp"
 #include "configuration.hpp"
+#include "schedule.hpp"
 
 namespace {
   TEST(ConfigParser, AcceptsVersionedConfigurationAndRejectsMalformedCorpus) {
@@ -28,6 +29,10 @@ namespace {
     };
 
     mutate("\"version\":1", R"("version":1,"version":1)");
+    mutate("\"version\":1", R"("version":1,"timeZone":"Mars/Olympus")");
+    mutate("\"version\":1", R"("version":1,"globalSchedule":{"mode":"off","onMinute":0})");
+    mutate("\"protocol\"", R"("schedule":{"mode":"device"},"protocol")");
+    mutate("\"protocol\"", R"("schedule":{"mode":"daily","onMinute":80,"offMinute":80},"protocol")");
     mutate("255", "256");
     mutate("\"count\":8", "\"count\":18446744073709551615");
     mutate("[6,7]", "[6,6]");
@@ -46,6 +51,23 @@ namespace {
     EXPECT_FALSE(parser.parse(valid, resources, staging));
   }
 } // namespace
+
+TEST(ConfigParser, AppliesSharedScheduledFixtureAndResetsDefaultsForOlderRecords) {
+  std::ifstream fixture(PLED_FIXTURE_DIR "/scheduled.json", std::ios::binary);
+  ASSERT_TRUE(fixture);
+  const std::string json(std::istreambuf_iterator<char>(fixture), {});
+  pled::ConfigParser parser;
+  pled::Configuration config;
+  ASSERT_FALSE(parser.parse(json, {}, config));
+  EXPECT_EQ(config.zone, pled::find_zone("America/New_York"));
+  EXPECT_EQ(config.global_schedule.mode, pled::ScheduleMode::Device);
+  EXPECT_EQ(config.outputs[0].schedule.mode, pled::ScheduleMode::Daily);
+  EXPECT_EQ(config.outputs[0].schedule.on_minute, 1200);
+  EXPECT_EQ(config.outputs[0].schedule.off_minute, 0);
+  ASSERT_FALSE(parser.parse(R"({"version":1,"brightness":255,"outputs":[],"regions":[]})", {}, config));
+  EXPECT_EQ(config.zone, 0);
+  EXPECT_EQ(config.global_schedule.mode, pled::ScheduleMode::Device);
+}
 
 TEST(ConfigParser, MigratesSavedLegacyChase) {
   std::ifstream fixture(PLED_FIXTURE_DIR "/legacy.json", std::ios::binary);

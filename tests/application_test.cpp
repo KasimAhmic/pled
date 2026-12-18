@@ -15,6 +15,7 @@
 #include "configuration.hpp"
 #include "output_device.hpp"
 #include "record_store.hpp"
+#include "schedule.hpp"
 
 namespace {
   class Outputs final : public pled::OutputDevice {
@@ -42,15 +43,53 @@ namespace {
       this->pin = 255;
     }
 
-    void frame(const pled::Configuration&, std::uint64_t, bool off) override {
-      if (off) {
+    void frame(const pled::Configuration&, std::uint64_t, std::uint8_t enabled) override {
+      this->mask = enabled;
+
+      if (enabled == 0) {
         ++this->blanks;
       }
     }
 
+    std::uint8_t mask{};
     bool ready{true};
     unsigned pin{255}, blanks{}, released{};
   };
+
+  TEST(Application, GatesOutputsAtTheInstallationWallClock) {
+    Outputs outputs;
+    Application app(outputs);
+    pled::Configuration config{.output_count = 2};
+    const auto zone = pled::find_zone("Asia/Kathmandu");
+    ASSERT_TRUE(zone);
+    config.zone = *zone;
+
+    for (unsigned index = 0; index < 2; ++index) {
+      auto& output    = config.outputs[index];
+      output.protocol = pled::Protocol::Single;
+      output.order    = {};
+      output.pins[0]  = static_cast<std::uint8_t>(index);
+    }
+
+    config.outputs[0].schedule = {pled::ScheduleMode::Daily, 345, 346};
+    config.outputs[1].schedule = {pled::ScheduleMode::Off};
+    ASSERT_FALSE(app.apply(config));
+    app.update(1);
+    app.update(2);
+    app.update(20002);
+    EXPECT_EQ(outputs.mask, 0);
+    constexpr std::uint64_t midnight = 1767225600000000ULL;
+    app.update(40002, midnight);
+    EXPECT_EQ(outputs.mask, 1);
+    app.update(60002, midnight + 60000000);
+    EXPECT_EQ(outputs.mask, 0);
+    config.global_schedule = {pled::ScheduleMode::On};
+    ASSERT_FALSE(app.apply(config));
+    app.update(60003);
+    app.update(60004);
+    app.update(80004);
+    EXPECT_EQ(outputs.mask, 3);
+  }
 
   TEST(Application, DoesNotInterruptTransferAndRollsBackFailure) {
     Outputs outputs;
@@ -129,7 +168,8 @@ TEST(Settings, RestoresOnlyValidatedLedRecordsAndSavesOnlyActiveSnapshot) {
     EXPECT_FALSE(settings->pending());
   }
 
-  constexpr std::string_view data = R"({"version":1,"brightness":23,"outputs":[],"regions":[]})";
+  constexpr std::string_view data =
+      R"({"version":1,"brightness":23,"timeZone":"Australia/Lord_Howe","globalSchedule":{"mode":"daily","onMinute":1200,"offMinute":0},"outputs":[],"regions":[]})";
   ASSERT_FALSE(settings->apply(data));
   EXPECT_FALSE(settings->save());
   app.update(100);

@@ -39,6 +39,7 @@ add_executable(${PROJECT_NAME}
     src/platform/pico/led_outputs.cpp
     src/platform/pico/file_system.cpp
     src/platform/pico/wifi.cpp
+    src/platform/pico/ntp_client.cpp
     src/platform/pico/http_server.cpp
 )
 
@@ -57,6 +58,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     hardware_flash
     pico_flash
     pico_cyw43_arch_lwip_poll
+    pico_lwip_sntp
 )
 
 pico_set_program_name(${PROJECT_NAME} "pled")
@@ -85,7 +87,7 @@ add_custom_command(
     COMMAND ${NODE_EXECUTABLE} tools/assets.mjs ${asset_dir}
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     DEPENDS tools/assets.mjs web/index.html web/style.css web/app.ts web/schema.ts
-            web/profiles.ts web/power.ts web/preview.ts web/session.ts src/core/header_pins.json
+            web/schedule.ts external/tzdb/zones.json web/profiles.ts web/power.ts web/preview.ts web/session.ts src/core/header_pins.json
             tsconfig.build.json package-lock.json
     VERBATIM
 )

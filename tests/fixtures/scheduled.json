@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "brightness": 255,
+  "timeZone": "America/New_York",
+  "globalSchedule": { "mode": "device" },
+  "outputs": [
+    {
+      "protocol": "single",
+      "order": "",
+      "drive": "pwm",
+      "activeLow": true,
+      "pins": [6],
+      "count": 1,
+      "copies": 1,
+      "schedule": { "mode": "daily", "onMinute": 1200, "offMinute": 0 },
+      "effect": { "kind": "static", "color": [255, 0, 0, 0] }
+    }
+  ],
+  "regions": []
+}

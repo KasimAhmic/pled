@@ -16,7 +16,7 @@ public:
   Application& operator=(const Application&) = delete;
 
   [[nodiscard]] std::optional<pled::Error> apply(const pled::Configuration& candidate);
-  void update(std::uint64_t now_us);
+  void update(std::uint64_t now_us, std::optional<std::uint64_t> unix_time_us = std::nullopt);
 
   [[nodiscard]] bool busy() const {
     return this->phase_ != Phase::Running;

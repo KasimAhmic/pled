@@ -11,6 +11,7 @@
 #include "animation.hpp"
 #include "color.hpp"
 #include "header_pins.hpp"
+#include "schedule.hpp"
 
 namespace pled {
   std::optional<unsigned> header_pin(unsigned gpio) {
@@ -86,6 +87,10 @@ namespace pled {
       return Error{"configuration_limit"};
     }
 
+    if (!valid_zone(config.zone) || !valid_schedule(config.global_schedule, true)) {
+      return Error{"invalid_schedule"};
+    }
+
     unsigned pixels = 0;
     unsigned buses  = 0;
     std::bitset<32> pins(resources.reserved_gpio);
@@ -95,7 +100,7 @@ namespace pled {
       const auto& output = config.outputs[output_index];
       const auto type    = geometry(output.protocol);
 
-      if (!type || !valid_order(output, *type) || !valid(output.effect) ||
+      if (!type || !valid_schedule(output.schedule, false) || !valid_order(output, *type) || !valid(output.effect) ||
           (output.drive != Drive::Pwm && output.drive != Drive::Digital)) {
         return Error{"invalid_output", output_index};
       }

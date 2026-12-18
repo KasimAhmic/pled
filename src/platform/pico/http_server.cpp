@@ -252,7 +252,13 @@ void HttpServer::reject(Client& client, unsigned status, std::string_view code, 
     message = "Choose an exposed, unassigned GPIO and a free PWM channel.";
   } else if (code == "invalid_output" || code == "invalid_signaling" || code == "pixel_limit" || code == "bus_limit") {
     field   = "outputs";
-    message = "Check protocol, channel order, drive, pixel count and available buses.";
+    message = "Check protocol, channel order, drive, pixel count, power schedule and available buses.";
+  } else if (code == "invalid_schedule") {
+    field   = "globalSchedule";
+    message = "Choose a supported policy and distinct daily on/off minutes between 0 and 1439.";
+  } else if (code == "invalid_time_zone") {
+    field   = "timeZone";
+    message = "Choose an installation timezone from the firmware's zone list.";
   } else if (code == "overlap" || code == "invalid_region" || code == "region_range") {
     field   = "regions";
     message = "Choose a valid pixel range without overlapping another override of the same type.";
@@ -341,20 +347,21 @@ void HttpServer::dispatch(Client& client) {
       used += static_cast<unsigned>(written);
     }
 
-    const int size = std::
-        snprintf(client.input.bytes.data(),
-                 client.input.bytes.size(),
-                 "{\"version\":1,\"maxOutputs\":%u,\"maxPixels\":%u,\"maxRegions\":%u,\"maxKeyframes\":8,\"maxBytes\":%"
-                 "u,\"buses\":%u,\"reservedGpio\":%lu,\"reservedPwm\":%u,\"headerPins\":[%s],\"saved\":%s}",
-                 pled::max_outputs,
-                 pled::max_pixels,
-                 pled::max_regions,
-                 pled::ConfigParser::max_bytes,
-                 resources.buses,
-                 static_cast<unsigned long>(resources.reserved_gpio),
-                 static_cast<unsigned>(resources.reserved_pwm_channels),
-                 mapping,
-                 this->settings_.saved() ? "true" : "false");
+    const int
+        size = std::snprintf(client.input.bytes.data(),
+                             client.input.bytes.size(),
+                             "{\"version\":1,\"maxOutputs\":%u,\"maxPixels\":%u,\"maxRegions\":%u,\"scheduling\":true,"
+                             "\"maxKeyframes\":8,\"maxBytes\":%"
+                             "u,\"buses\":%u,\"reservedGpio\":%lu,\"reservedPwm\":%u,\"headerPins\":[%s],\"saved\":%s}",
+                             pled::max_outputs,
+                             pled::max_pixels,
+                             pled::max_regions,
+                             pled::ConfigParser::max_bytes,
+                             resources.buses,
+                             static_cast<unsigned long>(resources.reserved_gpio),
+                             static_cast<unsigned>(resources.reserved_pwm_channels),
+                             mapping,
+                             this->settings_.saved() ? "true" : "false");
 
     if (size < 0 || static_cast<std::size_t>(size) >= client.input.bytes.size()) {
       reject(client, 503);

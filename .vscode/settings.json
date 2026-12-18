@@ -61,5 +61,6 @@
   },
   "[c]": {
     "editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd"
-  }
+  },
+  "js/ts.tsdk.path": "node_modules\\typescript"
 }

@@ -1,5 +1,6 @@
 import headerPins from '../src/core/header_pins.json';
 import { type Power, budget, checkPowerShape } from './power';
+import { type Schedule, knownZone } from './schedule';
 
 export const protocols = ['single', 'strip', 'rgb', 'rgbw', 'ws2812', 'sk6812', 'apa102'] as const;
 
@@ -22,6 +23,7 @@ export interface Effect {
 }
 
 export interface Output {
+  schedule?: Schedule;
   name?: string;
   protocol: Protocol;
   drive: 'digital' | 'pwm';
@@ -42,6 +44,8 @@ export interface Region {
 }
 
 export interface Config {
+  timeZone?: string;
+  globalSchedule?: Schedule;
   version: 1;
   brightness: number;
   outputs: Output[];
@@ -50,6 +54,7 @@ export interface Config {
 }
 
 export interface Caps {
+  scheduling?: boolean;
   version: number;
   maxOutputs: number;
   maxPixels: number;
@@ -64,6 +69,7 @@ export interface Caps {
 }
 
 export const offline: Caps = {
+  scheduling: true,
   version: 1,
   maxOutputs: 8,
   maxPixels: 128,
@@ -204,8 +210,36 @@ export function pinConflict(
   return '';
 }
 
+function checkSchedule(value: unknown, global: boolean, caps: Caps) {
+  if (value === undefined) {
+    return;
+  }
+
+  check(caps.scheduling, 'This firmware does not support power schedules.');
+  fields(value, ['mode', 'onMinute', 'offMinute']);
+
+  if (value.mode === 'daily') {
+    check(
+      uint(value.onMinute, 0, 1439) && uint(value.offMinute, 0, 1439) && value.onMinute !== value.offMinute,
+      'Choose distinct start and end times.',
+    );
+  } else {
+    check(
+      (value.mode === 'on' || value.mode === 'off' || (global && value.mode === 'device')) &&
+        Object.keys(value).length === 1,
+      'Invalid power schedule.',
+    );
+  }
+}
+
 export function validate(value: unknown, caps: Caps): asserts value is Config {
-  fields(value, ['version', 'brightness', 'outputs', 'regions', 'power']);
+  fields(value, ['version', 'brightness', 'outputs', 'regions', 'power', 'timeZone', 'globalSchedule']);
+  check(
+    value.timeZone === undefined ||
+      (caps.scheduling && typeof value.timeZone === 'string' && knownZone(value.timeZone)),
+    'Unknown installation timezone.',
+  );
+  checkSchedule(value.globalSchedule, true, caps);
   check(value.version === 1 && uint(value.brightness, 0, 255), 'Unsupported version or global brightness.');
   check(Array.isArray(value.outputs) && value.outputs.length <= caps.maxOutputs, 'Output limit exceeded.');
   check(Array.isArray(value.regions) && value.regions.length <= caps.maxRegions, 'Region limit exceeded.');
@@ -215,7 +249,19 @@ export function validate(value: unknown, caps: Caps): asserts value is Config {
     pwm = new Set<number>();
 
   for (const output of value.outputs as unknown[]) {
-    fields(output, ['name', 'protocol', 'drive', 'pins', 'order', 'count', 'copies', 'activeLow', 'effect']);
+    fields(output, [
+      'name',
+      'protocol',
+      'drive',
+      'pins',
+      'order',
+      'count',
+      'copies',
+      'activeLow',
+      'effect',
+      'schedule',
+    ]);
+    checkSchedule(output.schedule, false, caps);
     check(
       output.name === undefined ||
         (typeof output.name === 'string' && new TextEncoder().encode(output.name).length <= 48),
@@ -377,6 +423,7 @@ export function capabilities(value: unknown): Caps {
 
   check(
     value.version === 1 &&
+      (value.scheduling === undefined || typeof value.scheduling === 'boolean') &&
       typeof value.saved === 'boolean' &&
       Array.isArray(value.headerPins) &&
       value.headerPins.length === 29 &&
