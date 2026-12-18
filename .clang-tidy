@@ -74,6 +74,7 @@ Checks: >
   misc-new-delete-overloads,
   misc-non-copyable-objects,
   misc-throw-by-value-catch-by-reference,
+  misc-include-cleaner,
   misc-unconventional-assign-operator,
   misc-uniqueptr-reset-release,
   modernize-avoid-bind,
@@ -106,7 +107,7 @@ Checks: >
   mpi-buffer-deref,
   mpi-type-mismatch,
   openmp-use-default-none,
-  performance-faster-string-find,
+  performance-prefer-single-char-overloads,
   performance-for-range-copy,
   performance-implicit-conversion-in-loop,
   performance-inefficient-algorithm,
@@ -126,6 +127,7 @@ Checks: >
   readability-container-size-empty,
   readability-convert-member-functions-to-static,
   readability-identity-conversion,
+  readability-identifier-naming,
   readability-delete-null-pointer,
   readability-deleted-default,
   readability-inconsistent-declaration-parameter-name,
@@ -145,3 +147,8 @@ Checks: >
   readability-string-compare,
   readability-uniqueptr-delete-release,
   readability-use-anyofallof
+CheckOptions:
+  readability-identifier-naming.EnumConstantCase: CamelCase
+  # The board configuration is selected by pico.h. GPIO/clock enums and CYW43
+  # driver symbols are exposed by hardware/{gpio,clocks}.h and pico/cyw43_arch.h.
+  misc-include-cleaner.IgnoreHeaders: 'boards[/\\]pico2_w\.h;hardware[/\\]structs[/\\]io_bank0\.h;hardware[/\\]structs[/\\]clocks\.h;cyw43\.h;cyw43_country\.h;cyw43_ll\.h'

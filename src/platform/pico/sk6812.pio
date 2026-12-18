@@ -1,0 +1,11 @@
+.program sk6812
+.side_set 1
+; 12 clocks/bit at 9.6 MHz. High for 3 clocks (zero) or 6 clocks (one).
+.wrap_target
+bitloop:
+    out x, 1       side 0 [5]
+    jmp !x do_zero side 1 [2]
+    jmp bitloop    side 1 [2]
+do_zero:
+    nop            side 0 [2]
+.wrap

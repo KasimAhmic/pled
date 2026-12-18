@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "brightness": 255,
+  "outputs": [
+    {
+      "name": "Legacy RGBW chase",
+      "protocol": "sk6812",
+      "order": "GRBW",
+      "drive": "digital",
+      "activeLow": false,
+      "pins": [6],
+      "count": 6,
+      "copies": 1,
+      "effect": { "kind": "legacy", "color": [0, 0, 0, 0] }
+    }
+  ],
+  "regions": []
+}

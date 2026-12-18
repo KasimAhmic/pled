@@ -1,27 +1,22 @@
 #pragma once
 
-#include <string>
+#include "provisioning.hpp"
+#include "usb_protocol.hpp"
 
-class WiFi {
+class WiFi final : public pled::Network {
 public:
-  explicit WiFi(std::string ssid, std::string password);
-  ~WiFi() = default;
-
+  WiFi() = default;
+  ~WiFi() override;
   WiFi(const WiFi&)            = delete;
   WiFi& operator=(const WiFi&) = delete;
 
-  [[nodiscard]] bool init() noexcept;
-  [[nodiscard]] bool connect() noexcept;
-  void update() noexcept;
-  void disconnect() const noexcept;
-  void deinit() noexcept;
-
-  [[nodiscard]] bool initialized() const noexcept;
-  [[nodiscard]] bool connected() const noexcept;
+  [[nodiscard]] bool init();
+  [[nodiscard]] bool join(const pled::Credentials& settings) override;
+  [[nodiscard]] pled::Link link() override;
+  void leave() override;
 
 private:
-  bool initialized_;
-  mutable int previous_status_;
-  const std::string ssid_;
-  const std::string password_;
+  bool initialized_{};
+  bool joined_{};
+  bool reported_ip_{};
 };

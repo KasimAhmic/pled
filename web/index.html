@@ -1,63 +1,69 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1017">
-  <title>PLED / Hardware Console</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="script.js" defer></script>
-</head>
-<body>
-  <main class="shell">
-    <header class="masthead">
-      <div class="brand"><div class="brand-mark" aria-hidden="true">⏻</div><div><div class="wordmark">PLED<span>.</span></div><div class="eyebrow">Universal lighting controller</div></div></div>
-      <div class="head-status"><span class="badge"><span class="dot"></span> UI prototype</span><span class="muted mono">RP2350 / PICO 2 W</span></div>
-    </header>
-
-    <section class="hero">
-      <div><div class="eyebrow accent">Hardware / configuration</div><h1>Lighting workspace</h1><p>Build your output layout, map the pins, and size your power rails.</p></div>
-      <div class="actions"><button id="export" class="secondary">Export JSON ↓</button><button id="save" class="secondary">Save layout</button><button id="apply" class="primary">Apply preview ↗</button></div>
-    </section>
-
-    <div class="metrics" id="metrics" aria-live="polite"></div>
-    <div id="status" class="status" role="status">Prototype mode — changes are local; no GPIO or HTTP requests are issued.</div>
-
-    <nav class="tabs" aria-label="Workspace views">
-      <button class="tab active" data-tab="layout" aria-pressed="true">01 / Outputs &amp; wiring</button>
-      <button class="tab" data-tab="power" aria-pressed="false">02 / Power calculator</button>
-    </nav>
-
-    <section id="layout" class="workspace">
-      <aside class="panel library">
-        <div class="panel-heading"><div><div class="eyebrow">01 / Device rack</div><h2>Outputs</h2></div><span class="chip" id="device-count">00</span></div>
-        <div id="devices" class="device-list"></div>
-        <div class="add-area"><div class="eyebrow">Add an output</div><div id="add-types" class="add-grid"></div></div>
-        <div class="panel-note">Each output owns its control pins. Power and ground connections may be shared within their electrical limits.</div>
-      </aside>
-
-      <section class="panel editor" aria-label="Output editor">
-        <div id="editor"></div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0b1017" />
+    <title>pLED · Hardware console</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/script.js"></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">⏻</div>
+          <div class="wordmark">pLED<span>.</span></div>
+        </div>
+        <span class="mono">Pico 2 W</span>
+      </header>
+      <section class="hero">
+        <div>
+          <h1>Lighting workspace</h1>
+          <p>Configure outputs, preview animations and check wiring loads.</p>
+        </div>
+        <div class="actions">
+          <button id="connect">Connect</button><button id="import">Import</button
+          ><input id="file" hidden type="file" accept=".json,application/json" /><button id="export">
+            Export</button
+          ><button id="apply" class="primary">Apply</button><button id="save">Save</button>
+        </div>
       </section>
-
-      <aside class="panel board-panel">
-        <div class="panel-heading"><div><div class="eyebrow">03 / Pin mapping</div><h2>Raspberry Pi Pico 2 W</h2></div><span class="chip">40 PIN</span></div>
-        <div id="mapping-info" class="mapping-info"></div>
-        <div id="board" class="board" aria-label="Interactive Pico 2 W pinout"></div>
-        <div class="legend"><span><i class="legend-free"></i> GPIO</span><span><i class="legend-selected"></i> Assigned here</span><span><i class="legend-used"></i> Occupied / unavailable</span><span><i class="legend-ground"></i> Ground</span><span><i class="legend-power"></i> Power</span></div>
-        <p class="panel-note">Top view, USB at top. Select a lead in the editor, then choose a highlighted pin. Supply pins are assigned automatically when you select their power connection, and can be remapped only to the matching pin. The diagram shows physical pin numbers and GPIO names.</p>
-      </aside>
-    </section>
-
-    <section id="power" class="power-workspace" hidden>
-      <section class="panel supply-panel"><div class="panel-heading"><div><div class="eyebrow">01 / Sources</div><h2>Power topology</h2></div><button id="add-supply" class="secondary small">+ External rail</button></div><div id="power-mode" class="power-mode"></div><div id="supplies" class="supply-list"></div><div class="panel-note">VBUS and 3V3 share one input budget. Direct GPIO loads also consume 3.3 V capacity. Add external rails only for physically independent supplies; the shared VSYS source is counted once.</div></section>
-      <section class="panel power-results"><div class="panel-heading"><div><div class="eyebrow">02 / Load analysis</div><h2>Power budget</h2></div><span class="chip">FULL OUTPUT</span></div><div id="power-results"></div></section>
-      <section class="panel power-guide"><div class="panel-heading"><div><div class="eyebrow">03 / Electrical design</div><h2>Before wiring</h2></div></div>
-        <div class="guide-body"><p><strong>GPIO is a signal, not a strip power supply.</strong> Pico GPIO is 3.3 V logic. Use a suitably rated driver or MOSFET for power loads; never put 5, 12 or 24 V onto a GPIO pin.</p><p>Use a series resistor per bare LED die (or a constant-current driver), check forward voltage and driver headroom. Direct GPIO mode uses conservative planning limits, not a guarantee of safe drive.</p><p>For addressable strips, use a compatible logic level shifter where needed, common ground, a suitably rated supply and wiring, fusing and power injection as required. Small compatible strips may use VBUS or 3V3 within verified path limits; for larger loads distribute power in parallel outside the Pico.</p><p>Estimates use full-load current, not the selected color or brightness. Presets are editable family-level planning values, not guaranteed ratings. Verify the actual product datasheet and measured current.</p><details><summary>Reference material</summary><div class="sources"><a href="https://www.raspberrypi.com/documentation/microcontrollers/pico-series.html" target="_blank" rel="noopener">Raspberry Pi — Pico board and pinout</a><a href="https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels" target="_blank" rel="noopener">Adafruit — NeoPixel power</a><a href="https://learn.adafruit.com/introducing-feather-rp2040-scorpio/powering-scorpio-neopixel-projects" target="_blank" rel="noopener">Adafruit — RGB / RGBW sizing</a><a href="https://www.pololu.com/product/3095" target="_blank" rel="noopener">Pololu — SK9822 current</a><a href="https://www.pololu.com/product/2556" target="_blank" rel="noopener">Pololu — APA102C current</a><a href="https://learn.adafruit.com/arduino-lesson-3-rgb-leds/breadboard-layout" target="_blank" rel="noopener">Adafruit — RGB LED connections</a></div></details></div>
+      <div class="status" id="status" role="status"></div>
+      <nav class="tabs">
+        <button id="layout-tab" aria-controls="layout">Outputs</button
+        ><button id="power-tab" aria-controls="power">Wiring &amp; power</button>
+      </nav>
+      <div id="layout" class="layout-grid workspace">
+        <aside class="panel rack">
+          <h2>Outputs</h2>
+          <div id="rack"></div>
+        </aside>
+        <section class="panel editor"><div id="editor"></div></section>
+        <aside class="panel board-panel">
+          <h2>Pico 2 W header</h2>
+          <div id="board"></div>
+        </aside>
+      </div>
+      <section class="panel" id="power" hidden>
+        <h2>Wiring &amp; power</h2>
+        <div id="calculator"></div>
+        <p class="note">
+          Budget estimates depend on the actual LED profile, supply, cable and wiring. Confirm the ratings of
+          each part. Give bare LEDs a series resistor per channel or a suitable current driver. Switch strips
+          through external drivers. Use a common ground and a suitable level shifter when the strip requires a
+          higher logic level. Keep external LED power off GPIO.
+        </p>
+        <p class="note">
+          VBUS follows USB power. For shared external power, branch to the LED circuit at the supply and feed
+          VSYS through suitable power-path isolation to prevent USB backfeeding. External loads on 3V3 depend
+          on regulator and Pico load. The console uses conservative planning limits of 4 mA per GPIO and 32 mA
+          combined.
+        </p>
+        <a href="https://datasheets.raspberrypi.com/picow/pico-2-w-datasheet.pdf"
+          >Pico 2 W datasheet and power wiring</a
+        >
       </section>
-    </section>
-
-    <footer><span>PLED / HARDWARE CONSOLE <span class="accent">·</span> CONFIG SCHEMA 3</span><span>LOCAL PROTOTYPE / NO EXTERNAL DEPENDENCIES</span></footer>
-  </main>
-</body>
+    </main>
+  </body>
 </html>

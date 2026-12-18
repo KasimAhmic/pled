@@ -1,0 +1,5 @@
+#pragma once
+#include <array>
+namespace pled {
+  inline constexpr std::array<unsigned, 29> header_pins{@HEADER_NUMBERS@};
+}

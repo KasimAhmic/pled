@@ -1,5 +1,5 @@
-#ifndef _LWIPOPTS_EXAMPLE_COMMONH_H
-#define _LWIPOPTS_EXAMPLE_COMMONH_H
+#ifndef PLED_LWIPOPTS_H
+#define PLED_LWIPOPTS_H
 
 // Common settings used in most of the pico_w examples
 // (see https://www.nongnu.org/lwip/2_1_x/group__lwip__opts.html for details)
@@ -12,15 +12,11 @@
 #ifndef LWIP_SOCKET
 #define LWIP_SOCKET 0
 #endif
-#if PICO_CYW43_ARCH_POLL
-#define MEM_LIBC_MALLOC 1
-#else
-// MEM_LIBC_MALLOC is incompatible with non polling versions
+// Fixed lwIP arena. The polling main loop serializes socket and filesystem work.
 #define MEM_LIBC_MALLOC 0
-#endif
 #define MEM_ALIGNMENT 4
 #ifndef MEM_SIZE
-#define MEM_SIZE 4000
+#define MEM_SIZE 24576
 #endif
 #define MEMP_NUM_TCP_SEG 32
 #define MEMP_NUM_ARP_QUEUE 10
@@ -90,4 +86,4 @@
 
 #define HTTPD_FSDATA_FILE "pico_fsdata.inc"
 
-#endif /* __LWIPOPTS_H__ */
+#endif /* PLED_LWIPOPTS_H */

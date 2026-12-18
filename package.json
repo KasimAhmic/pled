@@ -7,34 +7,39 @@
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "test": "vitest",
+    "test": "vitest run",
     "test:ui": "vitest --ui",
     "test:debug": "vitest --debug",
-    "format": "prettier --write web/",
-    "lint": "oxlint web",
-    "build": "tsc -p tsconfig.build.json",
+    "format": "prettier --write web tools/*.mjs tests/fixtures src/core/header_pins.json *.json IMPLEMENTATION.md USB_PROVISIONING.md README.md vitest.config.ts",
+    "lint": "oxlint --deny-warnings -D curly web tools/*.mjs vitest.config.ts",
+    "build": "npm run typecheck && node tools/assets.mjs build/web",
     "release": "semantic-release",
     "commit": "cz",
     "prepare": "husky",
-    "lint-staged": "lint-staged"
+    "lint-staged": "lint-staged",
+    "typecheck": "tsc -p tsconfig.build.json",
+    "format:check": "prettier --check web tools/*.mjs tests/fixtures src/core/header_pins.json *.json IMPLEMENTATION.md USB_PROVISIONING.md README.md vitest.config.ts"
   },
   "devDependencies": {
-    "@commitlint/cz-commitlint": "^21.3.0",
-    "@semantic-release/changelog": "^6.0.3",
-    "@semantic-release/git": "^10.0.1",
-    "@semantic-release/github": "^12.0.11",
-    "@trivago/prettier-plugin-sort-imports": "^7.0.0",
-    "@vitest/coverage-v8": "^5.1.2",
-    "@vitest/ui": "^5.1.2",
-    "commitizen": "^4.3.2",
-    "cz-conventional-changelog": "^4.0.0",
-    "husky": "^9.1.7",
-    "lint-staged": "^17.7.0",
-    "oxlint": "^1.98.0",
-    "prettier": "^3.10.3",
-    "semantic-release": "^25.0.9",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "@commitlint/cz-commitlint": "21.3.0",
+    "@semantic-release/changelog": "6.0.3",
+    "@semantic-release/git": "10.0.1",
+    "@semantic-release/github": "12.0.11",
+    "@trivago/prettier-plugin-sort-imports": "7.0.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "@vitest/ui": "5.1.2",
+    "commitizen": "4.3.2",
+    "cz-conventional-changelog": "4.0.0",
+    "happy-dom": "21.0.4",
+    "husky": "9.1.7",
+    "lightningcss": "1.33.0",
+    "lint-staged": "17.7.0",
+    "oxlint": "1.98.0",
+    "prettier": "3.10.3",
+    "rolldown": "1.5.0",
+    "semantic-release": "25.0.9",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   },
   "config": {
     "commitizen": {
@@ -45,7 +50,7 @@
   "lint-staged": {
     "web/**/*.ts": [
       "prettier --write",
-      "oxlint"
+      "oxlint -D curly"
     ],
     "*.{md,json}": [
       "prettier --write"

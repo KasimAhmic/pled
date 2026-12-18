@@ -1,158 +1,82 @@
 #include "wifi.hpp"
 
-#include <print>
-#include <string>
-#include <utility>
+#include <cstdio>
 
 #include <lwip/ip4_addr.h>
 #include <lwip/netif.h>
 #include <pico/cyw43_arch.h>
 
-WiFi::WiFi(std::string ssid, std::string password)
-    : initialized_{false},
-      previous_status_{CYW43_LINK_DOWN},
-      ssid_{std::move(ssid)},
-      password_{std::move(password)} {}
+#include "provisioning.hpp"
+#include "usb_protocol.hpp"
 
-bool WiFi::init() noexcept {
+WiFi::~WiFi() {
   if (this->initialized_) {
-    std::println("Wi-Fi already initialized.");
-    return true;
+    cyw43_arch_deinit();
   }
-
-  std::println("Initializing Wi-Fi...");
-
-  if (cyw43_arch_init_with_country(CYW43_COUNTRY_USA)) {
-    std::println("Failed to initialize Wi-Fi.");
-    return false;
-  }
-
-  cyw43_arch_enable_sta_mode();
-
-  this->initialized_ = true;
-
-  std::println("Wi-Fi initialized.");
-
-  return true;
 }
 
-bool WiFi::connect() noexcept {
+bool WiFi::init() {
   if (!this->initialized_) {
-    std::println("Wi-Fi not initialized.");
-    return false;
+    this->initialized_ = cyw43_arch_init_with_country(CYW43_COUNTRY_USA) == 0;
+
+    if (this->initialized_) {
+      cyw43_arch_enable_sta_mode();
+    }
   }
 
-  if (this->connected()) {
-    std::println("Already connected to Wi-Fi.");
-    return true;
-  }
-
-  std::println("Connecting to Wi-Fi...");
-
-  const int result = cyw43_arch_wifi_connect_async(this->ssid_.c_str(),
-                                                   this->password_.c_str(),
-                                                   CYW43_AUTH_WPA2_AES_PSK);
-
-  if (result != PICO_OK) {
-    std::println("Failed to initiate Wi-Fi connection: {}", result);
-    return false;
-  }
-
-  this->previous_status_ = CYW43_LINK_DOWN;
-
-  return true;
+  return this->initialized_;
 }
 
-void WiFi::update() noexcept {
-  if (!this->initialized_) {
-    return;
+bool WiFi::join(const pled::Credentials& settings) {
+  if (!this->initialized_ || this->joined_) {
+    return false;
   }
 
-  char ip[16]{};
+  this->joined_ = cyw43_arch_wifi_connect_async(settings.ssid.data(),
+                                                settings.password.data(),
+                                                CYW43_AUTH_WPA2_AES_PSK) == 0;
+
+  return this->joined_;
+}
+
+pled::Link WiFi::link() {
+  if (!this->joined_) {
+    return pled::Link::Failed;
+  }
 
   cyw43_arch_lwip_begin();
-
   const int status = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
+  char ip[16]{};
 
-  if (status == CYW43_LINK_UP && status != this->previous_status_) {
-    ip4addr_ntoa_r(netif_ip4_addr(&cyw43_state.netif[CYW43_ITF_STA]), ip, sizeof(ip));
+  if (status == CYW43_LINK_UP && !this->reported_ip_) {
+    this->reported_ip_ = ip4addr_ntoa_r(netif_ip4_addr(&cyw43_state.netif[CYW43_ITF_STA]), ip, sizeof(ip)) != nullptr;
   }
 
   cyw43_arch_lwip_end();
 
-  if (status == this->previous_status_) {
-    return;
+  if (ip[0]) {
+    std::printf("Device address: http://%s/\n", ip);
   }
 
-  this->previous_status_ = status;
+  if (status == CYW43_LINK_UP) {
+    return pled::Link::Ready;
+  }
 
-  switch (status) {
+  return status < 0 ? pled::Link::Failed : pled::Link::Waiting;
+}
 
-  case CYW43_LINK_UP:
-    std::println("Connected to Wi-Fi. IP address: {}", ip);
-    break;
+void WiFi::leave() {
+  if (this->joined_) {
+    cyw43_arch_lwip_begin();
+    const int result = cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
+    cyw43_arch_lwip_end();
+    this->joined_ = result != 0;
 
-  case CYW43_LINK_JOIN:
-    std::println("Joining Wi-Fi network...");
-    break;
-
-  case CYW43_LINK_NOIP:
-    std::println("Waiting for IP address...");
-    break;
-
-  case CYW43_LINK_NONET:
-    std::println("Wi-Fi network not found.");
-    break;
-
-  case CYW43_LINK_BADAUTH:
-    std::println("Wi-Fi authentication failed.");
-    break;
-
-  case CYW43_LINK_DOWN:
-  case CYW43_LINK_FAIL:
-    if (status == CYW43_LINK_DOWN) {
-      std::println("Wi-Fi disconnected.");
-    } else {
-      std::println("Wi-Fi connection failed.");
+    if (!this->joined_) {
+      // Drop the previous DHCP lease and netif link flags before checking a replacement.
+      cyw43_arch_disable_sta_mode();
+      cyw43_arch_enable_sta_mode();
+      this->reported_ip_ = false;
     }
-
-    (void)this->connect();
-
-    break;
-
-  default:
-    std::println("Unknown Wi-Fi status: {}", status);
-    break;
   }
-}
-
-void WiFi::disconnect() const noexcept {
-  if (!this->initialized_) {
-    return;
-  }
-
-  const int result = cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
-
-  if (result != 0) {
-    std::println("Failed to disconnect from Wi-Fi: {}", result);
-    return;
-  }
-
-  std::println("Disconnected from Wi-Fi.");
-}
-
-void WiFi::deinit() noexcept {
-  if (!this->initialized_) {
-    return;
-  }
-
-  cyw43_arch_deinit();
-
-  this->initialized_ = false;
-}
-
-bool WiFi::initialized() const noexcept { return this->initialized_; }
-
-bool WiFi::connected() const noexcept {
-  return this->initialized_ && cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) == CYW43_LINK_UP;
 }

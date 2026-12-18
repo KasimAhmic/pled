@@ -1,43 +1,42 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
+#include <expected>
+#include <span>
 
 #include <hardware/flash.h>
 #include <lfs.h>
 
-#include "constants.hpp"
+#include "flash_geometry.hpp"
+#include "record_store.hpp"
 
-class FileSystem {
+class FileSystem final : public pled::RecordStorage {
 public:
   explicit FileSystem();
-  ~FileSystem() = default;
+  ~FileSystem() override;
 
   FileSystem(const FileSystem&)            = delete;
   FileSystem& operator=(const FileSystem&) = delete;
   FileSystem(FileSystem&&)                 = delete;
   FileSystem& operator=(FileSystem&&)      = delete;
 
-  constexpr static std::uint32_t flash_offset(lfs_block_t block, lfs_off_t offset = 0) noexcept {
-    return FS_OFFSET + (block * FS_BLOCK_SIZE) + offset;
+  [[nodiscard]] int mount() noexcept;
+  [[nodiscard]] int unmount() noexcept;
+  [[nodiscard]] int format() noexcept;
+
+  [[nodiscard]] bool mounted() const noexcept {
+    return this->mounted_;
   }
 
-  constexpr static bool valid_range(lfs_block_t block, lfs_off_t offset, lfs_size_t size) noexcept {
-    return block < FS_BLOCK_COUNT && offset <= FS_BLOCK_SIZE && size <= FS_BLOCK_SIZE - offset;
-  }
-
-  void init() noexcept;
-  int mount() noexcept;
-  int unmount() noexcept;
-  int format() noexcept;
-
-  [[nodiscard]] bool mounted() const noexcept { return this->mounted_; }
-  [[nodiscard]] lfs_t* lfs() noexcept { return &this->fs_; }
+  [[nodiscard]] std::expected<std::size_t, int> read_record(pled::Record record, std::span<char> bytes) override;
+  [[nodiscard]] int replace_record(pled::Record record, std::span<const char> bytes) override;
 
 private:
   std::array<std::uint8_t, FLASH_PAGE_SIZE> read_buffer_;
   std::array<std::uint8_t, FLASH_PAGE_SIZE> prog_buffer_;
-  std::array<std::uint8_t, FS_BLOCK_COUNT / 8> lookahead_buffer_;
+  std::array<std::uint8_t, pled::flash::lookahead_bytes> lookahead_buffer_;
 
   const lfs_config config_;
   lfs_t fs_;

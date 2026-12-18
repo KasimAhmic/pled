@@ -49,7 +49,6 @@
 
   "clangd.path": "C:/Program Files/LLVM/bin/clangd.exe",
   "clangd.arguments": [
-    "--compile-commands-dir=${workspaceFolder}/build",
     "--query-driver=C:/Users/kahmic/.pico-sdk/toolchain/*/bin/arm-none-eabi-*.exe",
     "--background-index",
     "--clang-tidy",

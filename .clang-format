@@ -44,3 +44,6 @@ IncludeCategories:
   # Project headers
   - Regex: '^".*"$'
     Priority: 3
+InsertBraces: true
+SeparateDefinitionBlocks: Always
+AllowShortFunctionsOnASingleLine: Empty

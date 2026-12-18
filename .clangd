@@ -12,6 +12,36 @@ InlayHints:
 
 ---
 If:
+  PathMatch: tests/.*
+CompileFlags:
+  CompilationDatabase: build/host
+
+---
+If:
+  PathMatch: src/platform/pico/constants\.hpp
+Diagnostics:
+  Includes:
+    # pico.h loads the board chosen by the build.
+    IgnoreHeader: boards/pico2_w\.h
+
+---
+If:
+  PathMatch: src/platform/pico/led_outputs\.cpp
+Diagnostics:
+  Includes:
+    # GPIO functions and clock selectors come through their peripheral APIs.
+    IgnoreHeader: [hardware/structs/io_bank0\.h, hardware/structs/clocks\.h]
+
+---
+If:
+  PathMatch: src/platform/pico/wifi\.cpp
+Diagnostics:
+  Includes:
+    # pico/cyw43_arch.h configures the driver and exports its API.
+    IgnoreHeader: [cyw43\.h, cyw43_country\.h, cyw43_ll\.h]
+
+---
+If:
   PathMatch: external/.*
 
 Index:

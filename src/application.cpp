@@ -1,69 +1,75 @@
 #include "application.hpp"
 
-#include <array>
-#include <cmath>
 #include <cstdint>
+#include <optional>
 
-#include <hardware/pio.h>
-#include <pico/time.h>
+#include "configuration.hpp"
 
-#include "platform/pico/file_system.hpp"
-#include "ws2812.pio.h"
-
-Application::Application(FileSystem& fs,
-                         const std::uint32_t led_pin,
-                         const float frequency,
-                         const std::uint32_t num_leds)
-    : state_{
-          .index = 0,
-          .frame = 0,
-      },
-      fs_(fs),
-      pio_(pio0),
-      sm_(pio_claim_unused_sm(pio_, true)),
-      offset_(pio_add_program(pio_, &ws2812_program)),
-      num_leds_(num_leds) {
-  ws2812_program_init(this->pio_, this->sm_, this->offset_, led_pin, frequency, true);
+Application::~Application() {
+  this->outputs_.release(this->active_);
 }
 
-void Application::update() noexcept {
-  if (this->num_leds_ == 0) {
+std::optional<pled::Error> Application::apply(const pled::Configuration& candidate) {
+  if (this->busy()) {
+    return pled::Error{"busy"};
+  }
+
+  if (const auto error = pled::validate(candidate, this->resources())) {
+    return error;
+  }
+
+  this->pending_         = candidate;
+  this->applied_         = false;
+  this->requested_       = this->now_;
+  this->rollback_failed_ = false;
+  this->phase_           = Phase::Blank;
+
+  return std::nullopt;
+}
+
+void Application::update(std::uint64_t now) {
+  this->now_ = now;
+
+  if (!this->outputs_.idle(now)) {
+    if (this->busy() && now - this->requested_ >= 100000) {
+      this->phase_   = Phase::Running;
+      this->applied_ = false;
+    }
+
     return;
   }
 
-  const auto current_color = (this->state_.frame / State::transition_frames) % State::colors.size();
+  if (this->phase_ == Phase::Blank) {
+    this->outputs_.frame(this->active_, 0, true);
 
-  const auto next_color = (current_color + 1) % State::colors.size();
+    this->phase_ = Phase::SwitchOutputs;
 
-  const auto t = static_cast<float>(this->state_.frame % State::transition_frames) / State::transition_frames;
-
-  const auto& from = State::colors[current_color];
-  const auto& to   = State::colors[next_color];
-
-  const auto r = std::lerp(from.r, to.r, t);
-  const auto g = std::lerp(from.g, to.g, t);
-  const auto b = std::lerp(from.b, to.b, t);
-  const auto w = std::lerp(from.w, to.w, t);
-
-  for (std::uint32_t i = 0; i < this->num_leds_; i++) {
-    const auto distance = (this->state_.index + this->num_leds_ - i) % this->num_leds_;
-
-    const float brightness = distance < State::trail.size() ? State::trail[distance] : 0;
-    const float scale      = brightness / 255.0f;
-
-    this->put(rgbw(std::lround(r * scale), std::lround(g * scale), std::lround(b * scale), std::lround(w * scale)));
+    return;
   }
 
-  this->state_.index = (this->state_.index + 1) % this->num_leds_;
-  this->state_.frame = (this->state_.frame + 1) % (State::transition_frames * State::colors.size());
+  if (this->phase_ == Phase::SwitchOutputs) {
+    this->outputs_.release(this->active_);
 
-  sleep_ms(State::frame_delay);
-}
+    if (this->outputs_.activate(this->pending_)) {
+      this->active_  = this->pending_;
+      this->applied_ = true;
+      this->started_ = now;
+    } else if (!this->outputs_.activate(this->active_)) {
+      // An external peripheral took ownership while we were switching. Leave pins inactive.
+      this->rollback_failed_     = true;
+      this->active_.output_count = 0;
+      this->active_.region_count = 0;
+    }
 
-void Application::reset_leds() const noexcept {
-  for (int i = 0; i < this->num_leds_; i++) {
-    this->put(rgbw(0, 0, 0, 0));
+    this->phase_ = Phase::Running;
+    this->outputs_.frame(this->active_, 0, true);
+    this->last_frame_ = now;
+
+    return;
+  }
+
+  if (now - this->last_frame_ >= 20000u) {
+    this->outputs_.frame(this->active_, (now - this->started_) / 1000, false);
+    this->last_frame_ = now;
   }
 }
-
-void Application::put(const std::uint32_t color) const noexcept { pio_sm_put_blocking(this->pio_, this->sm_, color); }
